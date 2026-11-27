@@ -699,7 +699,7 @@ function applyRoute() {
   document.querySelectorAll('[data-route]').forEach(a => { a.classList.toggle('on', a.dataset.route === r); a.toggleAttribute('aria-current', a.dataset.route === r); });
   renderTabs(); renderTray();
   if (r === 'build') {
-    builder ||= import('./builder.js?v=14').catch(e => { $('hint3d').textContent = 'Could not load the 3D engine: ' + e.message; });
+    builder ||= import('./builder.js?v=15').catch(e => { $('hint3d').textContent = 'Could not load the 3D engine: ' + e.message; });
     builder.then(m => m?.show());
   } else builder?.then(m => m?.hide());
   if (location.hash === '#parts') $('parts').scrollIntoView({behavior: 'smooth'});

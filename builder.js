@@ -135,20 +135,26 @@ const photoAttr = (k, p) => esc(photoTitles(k, p).join('|')) + `" data-ice="${es
    looked up by brand + product code. We try the part's own model name as the code and only accept a
    result whose category matches and whose title contains every word of the model. */
 const ICE_CAT = {mobo: /motherboard/i, psu: /power supply/i, gpu: /graphics card/i};
-const PKEY = 'partscout-photos-v1';
+const PKEY = 'partscout-photos-v2';
 let exactCache = {};
 try { exactCache = JSON.parse(localStorage.getItem(PKEY)) || {}; } catch {}
 const exactReq = {};
 let iceSlots = 4; const iceWait = [];
 const iceGate = async fn => { if (iceSlots <= 0) await new Promise(r => iceWait.push(r)); iceSlots--; try { return await fn(); } finally { iceSlots++; iceWait.shift()?.(); } };
+// GPU names repeat across chips ("XFX Swift OC"), so the chip is part of the key (same key as tools/save-photos.mjs)
+const pkey = d => d.k === 'gpu' ? `${d.name}|${d.chipset || ''}` : d.name;
+// photos saved into the site by tools/save-photos.mjs: {key: 'photos/…jpg' | '' (searched, none found)}
+const savedPhotos = fetchJSON('photos/index.json').catch(() => ({}));
 // cache values: url = found, '' = Icecat miss (Serper not tried yet), '-' = nothing found anywhere
-function exactPhoto(d) {
-  const c = exactCache[d.name], key = serperKey();
-  if (c || c === '' && !key) return Promise.resolve(c === '-' ? '' : c || '');
-  return exactReq[d.name + !!key] ||= iceGate(async () => {
+async function exactPhoto(d) {
+  const id = pkey(d), saved = await savedPhotos;
+  if (saved[id]) return saved[id];                     // stored in the site: no API call, survives API limits
+  const c = exactCache[id], key = serperKey();
+  if (c || c === '' && !key || saved[id] === '' && !key) return c === '-' ? '' : c || '';
+  return exactReq[id + !!key] ||= iceGate(async () => {
     let url = c === undefined && ICE_CAT[d.k] ? await icecat(d) : '';
-    if (!url && key) { url = await serper(d, key); if (url === null) { delete exactReq[d.name + !!key]; return ''; } }  // network/key error: retry later
-    exactCache[d.name] = url || (key ? '-' : '');
+    if (!url && key) { url = await serper(d, key); if (url === null) { delete exactReq[id + !!key]; return ''; } }  // network/key error: retry later
+    exactCache[id] = url || (key ? '-' : '');
     try { localStorage.setItem(PKEY, JSON.stringify(exactCache)); } catch {}
     return url;
   });
